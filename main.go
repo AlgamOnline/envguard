@@ -93,13 +93,19 @@ type findings struct {
 	secretsInEnv    []string
 	leakedInExample []string // keys in .env.example whose value looks like a real secret, not a placeholder
 	examplePath     string   // path of the first .env.example-style file found (target of -fix)
+	// duplicateKeys maps a file path to the keys defined more than once in
+	// it. A duplicate key in a dotenv file is a silent bug: most parsers
+	// (and shells sourcing the file) just keep the LAST value, so the first
+	// assignment is dead and confusing to whoever reads it top-to-bottom.
+	duplicateKeys map[string][]string
 }
 
 func newFindings() *findings {
 	return &findings{
-		usedVars:   map[string][]string{},
-		exampleEnv: map[string]string{},
-		localEnv:   map[string]string{},
+		usedVars:      map[string][]string{},
+		exampleEnv:    map[string]string{},
+		localEnv:      map[string]string{},
+		duplicateKeys: map[string][]string{},
 	}
 }
 
@@ -154,6 +160,7 @@ type jsonReport struct {
 	EnvTrackedByGit    bool                `json:"env_tracked_by_git"`
 	SecretsSetLocally  []string            `json:"secrets_set_locally"`
 	LeakedInExample    []string            `json:"leaked_in_example,omitempty"`
+	DuplicateKeys      map[string][]string `json:"duplicate_keys,omitempty"`
 	UsedVarLocations   map[string][]string `json:"used_var_locations,omitempty"`
 	IssueCount         int                 `json:"issue_count"`
 }
@@ -196,6 +203,12 @@ func buildReport(f *findings) jsonReport {
 		r.IssueCount++
 	}
 	r.IssueCount += len(r.LeakedInExample)
+	if len(f.duplicateKeys) > 0 {
+		r.DuplicateKeys = f.duplicateKeys
+		for _, keys := range f.duplicateKeys {
+			r.IssueCount += len(keys)
+		}
+	}
 	return r
 }
 
@@ -229,14 +242,18 @@ func scan(root string, f *findings) error {
 		switch {
 		case base == ".env" || strings.HasPrefix(base, ".env.") && !strings.Contains(base, "example") && !strings.Contains(base, "sample") && !strings.Contains(base, "template"):
 			if base == ".env" {
-				parseEnvFile(path, f.localEnv)
+				if dups := parseEnvFile(path, f.localEnv); len(dups) > 0 {
+					f.duplicateKeys[path] = dups
+				}
 			}
 		case strings.Contains(base, "example") || strings.Contains(base, "sample") || strings.Contains(base, "template"):
 			if strings.HasPrefix(base, ".env") {
 				if f.examplePath == "" {
 					f.examplePath = path
 				}
-				parseEnvFile(path, f.exampleEnv)
+				if dups := parseEnvFile(path, f.exampleEnv); len(dups) > 0 {
+					f.duplicateKeys[path] = dups
+				}
 			}
 		}
 
@@ -275,12 +292,19 @@ func scan(root string, f *findings) error {
 	return nil
 }
 
-func parseEnvFile(path string, dst map[string]string) {
+// parseEnvFile parses a dotenv-style file into dst (name -> value) and
+// returns any keys that appear more than once in the file. A duplicate key
+// is a silent footgun: the last assignment wins in virtually every dotenv
+// parser and in `export $(cat .env)`-style shell sourcing, so the earlier
+// line is dead and easy to miss when skimming the file top-to-bottom.
+func parseEnvFile(path string, dst map[string]string) []string {
 	file, err := os.Open(path)
 	if err != nil {
-		return
+		return nil
 	}
 	defer file.Close()
+	seen := map[string]int{}
+	var dups []string
 	sc := bufio.NewScanner(file)
 	for sc.Scan() {
 		line := sc.Text()
@@ -289,9 +313,16 @@ func parseEnvFile(path string, dst map[string]string) {
 			continue
 		}
 		if m := reEnvFile.FindStringSubmatch(trimmed); m != nil {
-			dst[m[1]] = strings.Trim(m[2], `"'`)
+			name := m[1]
+			seen[name]++
+			if seen[name] == 2 {
+				dups = append(dups, name)
+			}
+			dst[name] = strings.Trim(m[2], `"'`)
 		}
 	}
+	sort.Strings(dups)
+	return dups
 }
 
 func scanSource(path, ext string, f *findings) {
@@ -499,6 +530,23 @@ func report(f *findings) int {
 			fmt.Printf("  - %s\n", name)
 		}
 		fmt.Println("  This file is usually committed to git. If this is a real credential, rotate it now.")
+	}
+
+	// 4c. duplicate keys within the same dotenv file (last one silently wins)
+	if len(f.duplicateKeys) > 0 {
+		var files []string
+		for path := range f.duplicateKeys {
+			files = append(files, path)
+		}
+		sort.Strings(files)
+		for _, path := range files {
+			keys := f.duplicateKeys[path]
+			issues += len(keys)
+			fmt.Printf("\n[DUPLICATE KEY] (%d) — %s defines the same key more than once; the last value silently wins\n", len(keys), path)
+			for _, k := range keys {
+				fmt.Printf("  - %s\n", k)
+			}
+		}
 	}
 
 	// 5. secret-looking keys that have a non-empty local value (informational)

@@ -36,6 +36,16 @@ func TestCleanProjectHasNoDrift(t *testing.T) {
 	}
 }
 
+// TestDuplicateKeyDetected covers a dotenv file that defines the same key
+// twice: most parsers silently keep the last value, so the first line is
+// dead and easy to miss when skimming top-to-bottom.
+func TestDuplicateKeyDetected(t *testing.T) {
+	out := runEnvguard(t, "testdata/duplicate")
+	if !strings.Contains(out, "DUPLICATE KEY") || !strings.Contains(out, "FOO") {
+		t.Errorf("expected duplicate key FOO to be flagged, got:\n%s", out)
+	}
+}
+
 // TestJSONOutputIsValidAndMatchesTextFindings covers the -json flag: output
 // must be parseable JSON and report the same drift as the text mode, so CI
 // scripts/tooling can consume it reliably instead of scraping text.
