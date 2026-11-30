@@ -44,14 +44,14 @@ var (
 	reViteEnvDestructure = regexp.MustCompile(`(?:const|let|var)\s*\{\s*([^}]+?)\s*\}\s*=\s*import\.meta\.env\b`)
 	// viteBuiltins are flags Vite injects itself; they are not user config.
 	viteBuiltins = map[string]bool{"MODE": true, "BASE_URL": true, "PROD": true, "DEV": true, "SSR": true}
-	reGoEnv             =regexp.MustCompile(`os\.(?:Getenv|LookupEnv|MustGetenv)\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)`)
-	rePyEnv1            = regexp.MustCompile(`os\.environ\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]`)
-	rePyEnv2            = regexp.MustCompile(`os\.environ\.get\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]`)
-	rePyEnv3            = regexp.MustCompile(`os\.getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]`)
-	reEnvFile           = regexp.MustCompile(`^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$`)
-	skipDirs            = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, ".next": true, "__pycache__": true, ".venv": true, "venv": true, "target": true}
-	secretHints         = regexp.MustCompile(`(?i)(key|secret|token|password|pass|pwd|api)`)
-	sourceExts          = map[string]bool{".js": true, ".jsx": true, ".ts": true, ".tsx": true, ".mjs": true, ".cjs": true, ".go": true, ".py": true, ".rb": true, ".php": true, ".rs": true, ".java": true, ".kt": true, ".kts": true, ".cs": true}
+	reGoEnv      = regexp.MustCompile(`os\.(?:Getenv|LookupEnv|MustGetenv)\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)`)
+	rePyEnv1     = regexp.MustCompile(`os\.environ\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]`)
+	rePyEnv2     = regexp.MustCompile(`os\.environ\.get\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]`)
+	rePyEnv3     = regexp.MustCompile(`os\.getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]`)
+	reEnvFile    = regexp.MustCompile(`^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$`)
+	skipDirs     = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, ".next": true, "__pycache__": true, ".venv": true, "venv": true, "target": true}
+	secretHints  = regexp.MustCompile(`(?i)(key|secret|token|password|pass|pwd|api)`)
+	sourceExts   = map[string]bool{".js": true, ".jsx": true, ".ts": true, ".tsx": true, ".mjs": true, ".cjs": true, ".go": true, ".py": true, ".rb": true, ".php": true, ".rs": true, ".java": true, ".kt": true, ".kts": true, ".cs": true}
 	// composeBuiltins are Compose-injected names, not user config, so they
 	// shouldn't be flagged as undocumented env vars.
 	composeBuiltins = map[string]bool{"COMPOSE_PROJECT_NAME": true, "COMPOSE_FILE": true, "COMPOSE_PROFILES": true}
