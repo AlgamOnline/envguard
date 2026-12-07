@@ -98,6 +98,10 @@ type findings struct {
 	// (and shells sourcing the file) just keep the LAST value, so the first
 	// assignment is dead and confusing to whoever reads it top-to-bottom.
 	duplicateKeys map[string][]string
+	// typoSuggestions pairs an undocumented var used in code with a very
+	// similar name already documented in .env.example — almost always a
+	// typo (DATABASE_URL vs DATABSE_URL) rather than two real variables.
+	typoSuggestions []typoPair
 }
 
 func newFindings() *findings {
@@ -161,6 +165,7 @@ type jsonReport struct {
 	SecretsSetLocally  []string            `json:"secrets_set_locally"`
 	LeakedInExample    []string            `json:"leaked_in_example,omitempty"`
 	DuplicateKeys      map[string][]string `json:"duplicate_keys,omitempty"`
+	TypoSuggestions    []typoPair          `json:"typo_suggestions,omitempty"`
 	UsedVarLocations   map[string][]string `json:"used_var_locations,omitempty"`
 	IssueCount         int                 `json:"issue_count"`
 }
@@ -208,6 +213,9 @@ func buildReport(f *findings) jsonReport {
 		for _, keys := range f.duplicateKeys {
 			r.IssueCount += len(keys)
 		}
+	}
+	if len(f.typoSuggestions) > 0 {
+		r.TypoSuggestions = f.typoSuggestions
 	}
 	return r
 }
@@ -289,6 +297,19 @@ func scan(root string, f *findings) error {
 		}
 	}
 	sort.Strings(f.leakedInExample)
+
+	// typo suggestions: vars used in code but undocumented, compared
+	// against vars already documented in .env.example.
+	var undocumented, documented []string
+	for name := range f.usedVars {
+		if _, ok := f.exampleEnv[name]; !ok {
+			undocumented = append(undocumented, name)
+		}
+	}
+	for name := range f.exampleEnv {
+		documented = append(documented, name)
+	}
+	f.typoSuggestions = findTypoSuggestions(undocumented, documented)
 	return nil
 }
 
@@ -546,6 +567,15 @@ func report(f *findings) int {
 			for _, k := range keys {
 				fmt.Printf("  - %s\n", k)
 			}
+		}
+	}
+
+	// 4d. likely typos: an undocumented var is suspiciously close to one
+	// already documented, almost always a typo rather than two real vars.
+	if len(f.typoSuggestions) > 0 {
+		fmt.Printf("\n[LIKELY TYPO] (%d) — name is very close to an existing documented var\n", len(f.typoSuggestions))
+		for _, t := range f.typoSuggestions {
+			fmt.Printf("  - %s  (did you mean %s? edit distance %d)\n", t.Name, t.LikelyMeant, t.Distance)
 		}
 	}
 

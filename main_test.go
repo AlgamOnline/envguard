@@ -118,6 +118,18 @@ func contains(list []string, v string) bool {
 	return false
 }
 
+// TestTypoSuggestionIsFlagged covers a likely-typo pair: DATABASE_URL used
+// in code vs DATABSE_URL documented in .env.example. Plain exact-match
+// drift checking reports these as two unrelated problems (one undocumented,
+// one unused); the typo detector should additionally connect them so the
+// dev immediately sees it's one misspelling, not two variables.
+func TestTypoSuggestionIsFlagged(t *testing.T) {
+	out := runEnvguard(t, "testdata/typo")
+	if !strings.Contains(out, "LIKELY TYPO") || !strings.Contains(out, "DATABASE_URL") || !strings.Contains(out, "DATABSE_URL") {
+		t.Errorf("expected DATABASE_URL/DATABSE_URL typo pair to be flagged, got:\n%s", out)
+	}
+}
+
 // TestUnusedEnvVarIsFlagged covers a previously untested edge case: a var
 // documented in .env.example that is never referenced in any source file
 // (dead config left behind after a feature was removed).

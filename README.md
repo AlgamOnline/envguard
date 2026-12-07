@@ -26,6 +26,7 @@ It reports:
 - **Duplicate keys inside the same dotenv file** (`FOO=1` ... `FOO=2` later in the same `.env` / `.env.example`) → almost every dotenv parser (and `export $(cat .env)`-style shell sourcing) silently keeps the LAST value, so the earlier line is dead and misleading to whoever skims the file top-to-bottom. envguard flags the key and the file.
 - **`.env.example` holding a real-looking secret value instead of a placeholder** → the classic "copy-pasted my real .env into .env.example and forgot to blank it out" mistake. `.env.example` is normally the one file meant to be committed and public, so a real key sitting in it is a live leak, not just drift.
 - Secret-looking keys (`*_KEY`, `*_SECRET`, `*_TOKEN`, `*_PASSWORD`, ...) that have a value set locally, as a reminder to never commit them.
+- **Likely typos** — an env var used in code but undocumented that is within 1-2 character edits of a var already documented in `.env.example` (e.g. `DATABASE_URL` in code vs `DATABSE_URL` in `.env.example`). Without this, envguard reports these as two unrelated findings (one "missing", one "unused") and you have to spot the resemblance yourself; now it's connected for you as a single likely-typo suggestion.
 
 ## Why it matters
 
@@ -143,8 +144,8 @@ Covers: undocumented vars, missing local vars, clean projects (no drift),
 dead config (a var in `.env.example` that no source file references anymore),
 destructured `process.env` usage (`const { X, Y: alias } = process.env`),
 a real-looking secret value leaked into `.env.example` (vs. a harmless
-placeholder like `your_key_here`), duplicate keys within one dotenv file,
-and JSON output correctness.
+placeholder like `your_key_here`), duplicate keys within one dotenv file, likely-typo name suggestions
+(DATABASE_URL vs DATABSE_URL), and JSON output correctness.
 
 ## License
 
